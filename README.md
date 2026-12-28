@@ -1,75 +1,157 @@
-# 游戏墙 · Game Wall
+# 游戏墙 · GAME WALL
 
-**在线逛逛：https://game-wall.pages.dev**
+**把你所有平台的游戏，挂满一面墙。** Steam / Switch / Xbox / Epic /
+PlayStation / 手机，一个库、一面墙、跨设备同步。
 
-游戏买了一堆，散在 Steam、Switch、Xbox、Epic、PS 和手机里，想回头看看自己到底玩过什么，还得一个个平台去翻。游戏墙就是把它们全收进同一面墙，打开就能逛。
+👉 在线：**https://game-wall.pages.dev**（Lily 的个人专属墙，打开就是她的库；可添加到主屏幕像 App 一样用）
 
-![游戏墙](docs/game-wall-promo-v3.gif)
+## 功能亮点
 
-## 玩法
+- **海报墙**：平台原生大封面，拖动排序像手机桌面自动补位，整理模式四方向滑动清待确认
+- **实体书架**：Switch / PS / Xbox / Steam 盒子按真实比例陈列，全部 / 已通关一键切换
+- **全画幅 + 排行榜 + 个人 TOP 10**：按时长拼贴、五维评分（剧情/玩法/美术/音乐/沉浸感）
+- **导入不用手敲**：Steam 账号导入（带时长）、截图识别游戏名单
+- **搜得到**：别称搜索（gta6、大表哥、老头环、王泪…），封面多源自动补全（含已下架游戏）
+- **个人专属**：无账号、无同步码，打开就是墙主的库；数据在墙主自己的 Cloudflare KV 里
+- 中英文切换、iOS 风格动画、磨砂玻璃、TGA 荣誉徽章、全成就金标
 
-- **六个平台一面墙**：Steam / Switch / Xbox / Epic / PS / 手机，不用再挨个打开客户端找游戏。
-- **海报墙**：封面铺满，拖着排顺序，看着就爽。
-- **书架**：实体盒子一本本立着，像真的有一架子游戏。买不起实体版的，这个过过瘾。
-- **五维评分**：通关了别只留一句“还行”，五个维度打分，以后回看知道自己当时为什么喜欢。
-- **个人 TOP 10**：自己排，不看媒体分。排第几你说了算。
-- **截图识别导入**：把游戏库截图丢进去，自动认出游戏和时长，不用一格一格手填。
-- **同步码**：换设备输个码，整面墙跟过去，不用注册账号。
+## 截图
 
-## 上手
+| 海报墙 | 实体书架 | 详情 |
+| --- | --- | --- |
+| `docs/screenshot-wall.png` | `docs/screenshot-shelf.png` | `docs/screenshot-detail.png` |
 
-1. 打开 https://game-wall.pages.dev
-2. 导入或手动添加你的游戏
-3. 排墙、打分、定 TOP 10，记下同步码
+> 发布到 GitHub 前，把三张截图放进 `docs/` 即可（手机截图竖版最佳）。
 
-## 动画与实现细节（方便查找 / 复用）
+## 自部署（免费，5 分钟）
 
-没有用动画库。手感主要来自一条弹簧缓动曲线 + 逐帧写 `transform`。搜关键词就能定位：`--ease-spring`、`requestAnimationFrame`、`translate3d`、`rotateY`、`preserve-3d`、`backdrop-filter`、`Tesseract`。
-
-- **弹簧缓动 `src/theme.css`**：`--ease-spring: cubic-bezier(0.34, 1.45, 0.5, 1)`，带轻微过冲的 iOS 式曲线，全站共用——视图切换滑块、平台胶囊、弹窗升起、按钮按压、书架开盒都是它，时长 0.22–0.6 秒分档。毛玻璃是 `backdrop-filter: blur(14px) saturate(1.45)`（强档 20px / 1.5）。
-- **海报墙拖动排序**：被拖的海报跟手不带过渡延迟，其他海报按目标槽位与原槽位的差用 `transform 0.38s var(--ease-spring)` 让位补位；拖到屏幕上下边缘自动滚动（`requestAnimationFrame` 循环）；松手落位并保存顺序。待评价/弃坑/待玩固定沉底，拖动只调层内顺序。键盘方向键也能移动。
-- **书架 `Shelf` / `ShelfBook`**：不用原生滚动，基于索引的确定性位移。拖动带惯性、弹簧吸附到最近一本，第一本和最后一本都能精确居中。每盒按与焦点的距离算 `translate3d + rotateY`（±42° 封顶）和缩放，位移直接写 DOM transform 不走 state；只挂载聚焦 ±8 本，`memo` 让滑动时只重渲染相邻几本。盒子是真 3D：前盖铰链在左微微打开（聚焦 -13°、平时 -6°，`preserve-3d`），盒背与内衬卡槽错开，光盘/卡带从盒里探出（聚焦时探出更多并旋转），过渡 `0.5s var(--ease-spring)`。只写 transform/opacity，不写 filter，避免逐帧重绘整盒。
-- **详情全画幅**：点开游戏封面放大成全屏背景，信息压在毛玻璃卡上；封面有共享元素式放大过渡（记录点击矩形再 FLIP 到全屏）。
-- **截图识别导入**：浏览器本地 OCR，Tesseract.js 按需从 CDN 加载，图片不上传。预处理先放大到合适宽度 + 灰度增对比，小字识别率明显更高；识别出的游戏名和时长再去目录里匹配。
-- **同步码**：数据先存 `localStorage`（离线可用），再整库同步到 Cloudflare Pages Functions 的 KV（`/api/library`，按同步码隔离），换设备输同一个码拉回整面墙，不用注册账号。只读分享链接是令牌到同步码的映射。封面走 IndexedDB 缓存 + 空闲预解码，大库打开不白闪。
-- **技术栈**：React + TypeScript，部署在 Cloudflare Pages（静态站 + Functions + KV）。平台原生封面和图标，搜索别名含常用昵称（如「大表哥」搜得到荒野大镖客）。
+见下方「部署到 Cloudflare Pages」：拖拽上传或 Wrangler 一条命令，
+绑定免费 KV 后数据存入固定专属库。仓库里不要放个人库数据和任何凭证。
 
 ---
 
-# Game Wall
+# Game Wall (English)
 
-**Live demo: https://game-wall.pages.dev**
+**Hang every game you own on one wall.** Steam, Switch, Xbox, Epic,
+PlayStation and mobile — one library, one wall, synced across devices.
 
-My games are scattered across Steam, Switch, Xbox, Epic, PlayStation, and my phone. Looking back at what I've actually played meant digging through six different libraries. Game Wall pulls them all onto one wall you can just open and browse.
+👉 Live: **https://game-wall.pages.dev** — Lily's personal wall; opening it shows her library. Add to home screen for an app-like experience.
 
-## How it works
+- **Poster wall** with native platform covers, drag-to-arrange, swipe-to-tidy
+- **Physical shelf** with true-to-life Switch/PS/Xbox/Steam cases, All / Completed toggle
+- **Full-frame collage, leaderboards, personal TOP 10**, five-dimension ratings
+- **Import without typing**: Steam library (with playtime), screenshot OCR
+- **Alias search** (gta6, rdr2, …) and multi-source cover backfill, even for delisted games
+- **Personal edition**: no account, no sync code; data lives in the owner's Cloudflare KV
+- EN/中文 UI, iOS-style motion, frosted glass, TGA honors, 100% achievement badges
 
-- **Six platforms, one wall** — Steam / Switch / Xbox / Epic / PS / mobile, no more opening every client to find a game.
-- **Poster wall** — covers edge to edge, drag to reorder. It just looks good.
-- **Bookshelf** — games standing as physical boxes on a shelf. For those of us who never bought the boxed editions.
-- **Five-dimension ratings** — finishing a game deserves more than "it was fine". Score it across five dimensions and you'll remember why you liked it.
-- **Personal TOP 10** — your ranking, not the press score. You decide what sits where.
-- **Screenshot import** — drop in a screenshot of your library; it recognizes the games and playtime so you don't type everything in by hand.
-- **Sync code** — type a code on another device and your whole wall comes with you. No account needed.
+Self-host free on Cloudflare Pages — see deployment steps below (Chinese).
+MIT licensed.
 
-## Getting started
+---
 
-1. Open https://game-wall.pages.dev
-2. Import or add your games
-3. Arrange the wall, rate what you've finished, set your TOP 10, and keep your sync code somewhere safe
+## 目录
 
-## Animation & implementation notes (for searching / reusing)
+```
+game-wall-site/
+├── index.html                  # 入口（引用 assets/ 里的原版前端包）
+├── manifest.webmanifest        # 添加到主屏幕（像 App 一样打开）
+├── icon.svg                    # 主屏幕图标
+├── assets/                     # 原版前端 JS/CSS + 平台原生封面与图标（带 hash，可长缓存）
+├── _worker.js                  # 同步后端（高级模式，拖拽上传必须带上它，见下）
+├── functions/api/[[path]].js   # 同一份后端的 Functions 版（Wrangler/Git 部署用）
+├── wrangler.toml               # Pages / KV 配置
+├── _headers                    # 安全与缓存头
+└── README.md
+```
 
-No animation library. The feel comes from one spring easing curve plus per-frame `transform` writes. Searchable keywords: `--ease-spring`, `requestAnimationFrame`, `translate3d`, `rotateY`, `preserve-3d`, `backdrop-filter`, `Tesseract`.
+重新打包（改了原版后同步到网站）：在 Muse 里让游戏墙网站版重新构建，
+或运行 `~/workspace/game-wall-site-src/build.mjs`（bun），产物直接写回本目录。
+构建带自检：资源引用齐全、平台图标内嵌、无裸路径引用，不合格直接失败——
+2026-12-25 图标/封面曾因资源路径少了 assets/ 前缀在根目录解析而全挂，自检防复发。
 
-- **Spring easing — `src/theme.css`**: `--ease-spring: cubic-bezier(0.34, 1.45, 0.5, 1)`, an iOS-style curve with a slight overshoot, shared site-wide — view-switch thumb, platform pills, sheet pop-ups, button presses, shelf box opening — at 0.22–0.6s tiers. Frosted glass is `backdrop-filter: blur(14px) saturate(1.45)` (strong tier 20px / 1.5).
-- **Poster-wall drag reorder**: the dragged poster follows your finger with no transition delay; the rest slide aside by slot delta with `transform 0.38s var(--ease-spring)`. Dragging to the screen edge auto-scrolls (`requestAnimationFrame` loop); releasing settles and saves the order. Unrated/dropped/backlog stay pinned at the bottom — dragging reorders within each group. Arrow keys work too.
-- **Bookshelf (`Shelf` / `ShelfBook`)**: no native scrolling; deterministic index-based displacement. Dragging has inertia and spring-snaps to the nearest book, with first and last books centering exactly. Each box derives `translate3d + rotateY` (capped ±42°) and scale from its distance to the focus, written straight to DOM transforms, not state; only ±8 books around the focus mount, and `memo` keeps re-renders to neighbours. Boxes are true 3D: the front cover hinges open from the left (-13° focused, -6° at rest, `preserve-3d`), back panel and inner tray offset behind it, disc/cartridge peeking out (further and rotated when focused), all `0.5s var(--ease-spring)`. Only transform/opacity are written — never filter — to avoid repainting whole boxes per frame.
-- **Full-frame detail**: opening a game blows its cover up into a full-screen backdrop with info on frosted-glass cards; the cover uses a shared-element style zoom (record the tapped rect, FLIP to full screen).
-- **Screenshot import**: in-browser OCR with Tesseract.js lazy-loaded from CDN; images never upload. Preprocessing upscales and boosts grayscale contrast first, which helps small text a lot; recognized titles/playtime are then matched against the catalog.
-- **Sync code**: data lives in `localStorage` first (works offline), then syncs as a whole library to Cloudflare Pages Functions KV (`/api/library`, isolated per sync code). Type the same code on another device to pull your wall back — no account. Read-only share links are token-to-code mappings. Covers cache in IndexedDB with idle pre-decoding so big libraries don't flash blank.
-- **Stack**: React + TypeScript on Cloudflare Pages (static site + Functions + KV). Platform-native covers and icons; search aliases include common nicknames (e.g. "大表哥" finds Red Dead Redemption).
+## 部署到 Cloudflare Pages（免费域名）
 
-## License
+### 方式一：控制台拖拽上传（最简单）
 
-MIT — see [LICENSE](LICENSE). Game artwork belongs to its respective owners; screenshots and the GIF are shown for demonstration only.
+1. 登录 [Cloudflare 控制台](https://dash.cloudflare.com) → **Workers & Pages** → **Create** → **Pages** → **Upload assets**。
+2. 项目名填 `game-wall`（被占用就换一个，如 `game-wall-lily`），免费域名即 `https://game-wall.pages.dev`。
+3. 把本目录**全部文件**（含 `assets/` 文件夹和 **`_worker.js`**）拖进去上传，点 **Deploy**。
+   ⚠️ 拖拽上传不会编译 `functions/` 目录，同步接口靠 `_worker.js` 生效；
+   漏传它的话 `/api/*` 会返回首页，专属库与目录搜索全挂（封面也补不上）。
+4. 打开免费域名即是墙。以后更新：同一项目 **Create deployment** 重新上传，刷新网页就是新版。
+
+### 方式二：Wrangler 命令行
+
+```bash
+cd game-wall-site
+npx wrangler login
+npx wrangler pages deploy . --project-name game-wall
+```
+
+### 专属库云同步（绑定 KV，免费）
+
+未绑定 KV 时网站照常可用，数据存在浏览器本地；绑定后数据存入固定专属库，
+任何设备打开都是同一面墙、自动同步。
+
+```bash
+npx wrangler kv namespace create GAME_WALL_KV
+# 把输出的 id 填进 wrangler.toml 的 [[kv_namespaces]] 并取消注释，再重新 deploy
+```
+
+或在控制台：Pages 项目 → **Settings → Bindings → Add → KV namespace**，
+变量名填 `GAME_WALL_KV`，选一个 KV 命名空间（没有就先在 **Storage & Databases → KV** 新建），
+然后重新部署一次。
+
+验证后端：打开 `https://你的域名/api/health`，返回 `{"ok":true,"kv":true}` 即同步已通。
+
+### 绑定自己的域名（可选）
+
+Pages 项目 → **Custom domains** → 添加域名，按提示在 DNS 加一条 CNAME 即可，
+HTTPS 证书自动签发。
+
+### GitHub 宣传 / 开源（可选）
+
+可以上 GitHub：把本目录推到公开仓库，README 就是现成的项目介绍，
+在 Pages 项目里 **Connect to Git** 后每次 push 自动部署；
+别人 fork 后按上面步骤也能自部署一面自己的墙。
+注意：仓库里**不要**放个人游戏库数据、Cloudflare 凭证。
+
+## 本地预览
+
+```bash
+cd game-wall-site
+npx wrangler pages dev .        # 带 Functions + 本地 KV，最接近线上
+# 或任意静态服务器（同步接口不可用，自动本地模式）：
+python3 -m http.server 8080
+```
+
+## 数据机制（个人专属版）
+
+- 打开就是墙主的库：无官网首页、无同步码、无只读分享、无 JSON/CSV 导入导出入口。
+- 数据存 KV 固定专属库（`lib:owner`）整库文档，打开/回前台/每 20 秒拉取，
+  修改后防抖推送；冲突以最新修改（rev 时间戳）为准。
+- 旧版同步码库首次在旧设备打开时自动迁移到专属库，之后旧码不再需要。
+- 离线或 API 不可达时存浏览器 localStorage，恢复后自动同步。
+- 可分享版（同步码/只读分享/JSON）代码已完整备份，需要时可恢复。
+
+## 导入说明
+
+- Steam 导入：填 Steam 主页链接 + 免费 API Key（steamcommunity.com/dev/apikey 申请），
+  拉完整库含游玩时长；Key 只经本站代理转发给 Steam 官方接口，不保存、不记录。
+- 目录搜索/批量匹配走 `/api/proxy` 白名单代理（Steam 商店、App Store、维基数据、
+  Xbox 商店等官方域名），封面保留平台原生远程地址；别称搜索（gta6、老头环、王泪…）
+  与独占自动归位与原版一致。
+- 截图识别在浏览器本地 OCR（Tesseract.js 按需加载，多 CDN 兜底 +
+  图片放大增对比预处理），图片不上传、不需要任何外部服务；
+  识别名单（含游玩时长）可核对修改后再批量匹配封面。识别不理想时
+  可改用批量粘贴名单。
+- 封面多源补全：Steam 竖版库封面多规格依次试，NS/Xbox/手机借
+  本平台目录、跨平台目录与维基盒图兜底；导入后后台自动批量补全
+  并存回同步库，失败间隔重试，坏封面地址会被清掉重补。
+- 自定义封面/背景上传会压缩后随库同步（整库上限 8MB，自定义图别堆太多）。
+
+## 数据与隐私
+
+- 不注册、不存密码、不收集邮箱；服务端只存墙主的专属游戏库。
+- Lily 原版里的一次性个人库导入数据不进公开网站，功能与原版一致。
